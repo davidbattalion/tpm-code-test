@@ -1,79 +1,136 @@
-# Real Estate Listings + Climate Data Exercise
+# -tpm-code-test
+
+# Listings Enricher — Technical Documentation
 
 ## Overview
 
-This short coding exercise is designed to assess your ability to:
+This project is a React-based tool that ingests **two CSV files**:
 
-- Work with real-world style CSV data
-- Normalize and validate inputs
-- Deduplicate, filter, and join datasets
-- Produce clean, structured JSON output
-- Communicate your design and reasoning
+* `listings.csv`: contains real estate listings with APNs formatted with dashes.
+* `climate.csv`: contains climate information with APNs as digits only.
 
-You should be able to complete the exercise in **~15–20 minutes**.  
-The goal is not to write a perfect production system, but to see how you approach a realistic data-transformation task and explain your choices.
-
-## Requirements
-You are allowed to use whatever language you work best in such as python, javascript, go, etc. You may also use any library you'd like to such as pandas or other libraries. 
-
-When you are done, please create a new github repo and push your solution to the repo, and share with your interviewer.
+The app normalizes, filters, deduplicates, and enriches the listings with climate data. Results can be previewed in the UI or exported as `listings_enriched.json`.
 
 ---
 
-## Task
+## Data Processing Pipeline
 
-You are given two CSV files:
+### 1. Normalize APNs
 
-- **`/data/listings.csv`** — contains real estate property listings  
-  (fields include: `apn`, `address`, `city`, `state`, `zip`, `price`, `beds`, `baths`, `sqft`, `status`)
-- **`/data/climate.csv`** — contains climate info keyed by APN  
-  (fields include: `apn`, `flood_zone`, `avg_rain_inches`)
+* Strip all non-digit characters from `apn` values in both files.
+* This ensures consistent keys for joining datasets.
 
-Your job is to write a script that:
+### 2. Filter Listings
 
-1. **Normalizes APNs**
+* Keep only listings where `status` ∈ {`for_sale`, `pending`, `sold`}.
+* Discard rows missing essential fields: `apn`, `address`, `zip`, `price`, `sqft`.
+* Convert numeric fields (`price`, `sqft`, `beds`, `baths`) into numbers, discarding invalid values.
 
-   - `listings.csv` uses APNs with dashes, `climate.csv` uses digits only.
-   - Normalize both by stripping all non-digit characters.
+### 3. Deduplicate by APN
 
-2. **Filters listings**
+* If multiple listings share the same normalized APN, keep the one with the lowest price.
+* This prevents inflated duplicates from skewing results.
 
-   - Keep only rows where `status` is one of: `for_sale`, `pending`, `sold`.
-   - Discard rows missing essential fields (`apn`, `address`, `zip`, `price`, `sqft`).
+### 4. Enrich with Climate Data
 
-3. **Deduplicates by APN**
+* Left-join `listings` with `climate` on normalized APN.
+* Add `flood_zone` and `avg_rain_inches` fields.
+* If no climate data exists for an APN, values are set to `null`.
 
-   - If multiple listings share the same normalized APN, keep the one with the **lowest price**.
+### 5. Derived Fields
 
-4. **Enriches with climate data**
+* `price_per_sqft = round(price / sqft)`.
+* `full_address = "{address}, {city}, {state} {zip}"`.
 
-   - Join on normalized APN.
-   - If no match exists, set `flood_zone` and `avg_rain_inches` to `null`.
+### 6. Sort Output
 
-5. **Adds derived fields**
+* Sort all results by `price` ascending.
 
-   - Compute `price_per_sqft = round(price / sqft)`.
-   - Add `full_address = "{address}, {city}, {state} {zip}"`.
+### 7. Export
 
-6. **Sorts output**
+* Final dataset can be previewed in the UI.
+* Users can export the data as `listings_enriched.json` or copy JSON to the clipboard.
 
-   - Sort by `price` (lowest→highest).
+---
 
-7. **Outputs JSON**
-   - Save results to `listings_enriched.json`.
-   - Each object should include:
+## Technology Stack
+
+* **React**: Component-based UI framework.
+* **Papaparse**: CSV parsing library.
+* **Zod**: Schema validation for listings and climate rows.
+* **Lucide-react**: Icons for UI elements.
+* **Tailwind CSS (utility classes)**: Styling.
+
+---
+
+## User Interface Features
+
+* **File Uploads**: Select or paste `listings.csv` and `climate.csv`.
+* **Load Demo Data**: Quickly load example CSVs for testing.
+* **Process Button**: Runs the pipeline and displays enriched results.
+* **Download JSON**: Saves results as `listings_enriched.json`.
+* **Copy JSON**: Copies the enriched JSON payload to the clipboard.
+* **Results Preview**: Interactive table of enriched listings.
+
+---
+
+## Example Output
 
 ```json
 {
-  "apn": "123-456-789",
-  "full_address": "123 Main St, Miami, FL 33101",
-  "price": 250000,
+  "apn": "12-34-567890",
+  "full_address": "12 Oak St, Orlando, FL 32801",
+  "price": 440000,
   "beds": 3,
   "baths": 2,
   "sqft": 1600,
-  "price_per_sqft": 156,
+  "price_per_sqft": 275,
   "status": "for_sale",
   "flood_zone": "AE",
-  "avg_rain_inches": 54.2
+  "avg_rain_inches": 52.1
 }
 ```
+
+---
+
+# README
+
+## Listings Enricher
+
+React app that cleans, deduplicates, and enriches real estate listings with climate data.
+
+### Features
+
+* Normalize APNs across datasets.
+* Filter invalid or irrelevant listings.
+* Deduplicate by APN, keeping lowest-priced listing.
+* Join with climate data on APN.
+* Derive price per square foot and full address.
+* Preview enriched results.
+* Export results to `listings_enriched.json` or copy JSON.
+
+### Installation
+
+```bash
+git clone <repo-url>
+cd listings-enricher
+npm install
+npm start
+```
+
+### Usage
+
+1. Run `npm start` and open the app in your browser.
+2. Upload `listings.csv` and `climate.csv`.
+3. Click **Process**.
+4. Preview results in the table.
+5. Download JSON or copy it to clipboard.
+
+### Example CSVs
+
+* **Listings**: `apn, address, city, state, zip, price, beds, baths, sqft, status`
+* **Climate**: `apn, flood_zone, avg_rain_inches`
+
+### Exported JSON
+
+Each listing is enriched with climate data and derived fields.
